@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login RF</title>
+</head>
+<body>
+    <!--Container-->
+    <div>
+        <!--Header-->
+        <div>
+            <h1>Register</h1>
+        </div>
+
+        <!--Formulário de Reset da senha-->
+        <form method="POST">
+        {% csrf_token %}
+        <input type="email" name="email" placeholder="Seu email" required>
+        <input type="password" name="password" placeholder="Nova senha" required>
+        <button type="submit">Redefinir senha</button>
+        </form>
+
+        {% for message in messages %}
+        <p>{{ message }}</p>
+        {% endfor %}
+
+        
+
+        
+    </div>
+
+    <!--Footer-->
+    <footer></footer>
+    
+    
+</body>
+</html>
