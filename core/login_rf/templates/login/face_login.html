@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Verificação Facial</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #0f172a;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+
+        .box {
+            background: #020617;
+            padding: 30px;
+            border-radius: 12px;
+            text-align: center;
+            width: 360px;
+        }
+
+        video {
+            width: 100%;
+            border-radius: 10px;
+            border: 2px solid #22c55e;
+        }
+
+        button {
+            margin-top: 15px;
+            padding: 12px;
+            width: 100%;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            background: #22c55e;
+            color: #020617;
+        }
+
+        .status {
+            margin-top: 10px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="box">
+    <h2>Verificação Facial</h2>
+
+    <video id="video" autoplay></video>
+    <canvas id="canvas" style="display:none;"></canvas>
+
+    <button onclick="capture()">Verificar identidade</button>
+
+    <div class="status" id="status"></div>
+</div>
+
+<script>
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const statusText = document.getElementById("status");
+const ctx = canvas.getContext("2d");
+
+// 1️⃣ Ativa câmera
+navigator.mediaDevices.getUserMedia({ video: true })
+    .then(stream => {
+        video.srcObject = stream;
+    })
+    .catch(() => {
+        statusText.innerText = "Não foi possível acessar a câmera.";
+    });
+
+// 2️⃣ Captura frame e envia ao backend
+function capture() {
+    statusText.innerText = "Analisando rosto...";
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    ctx.drawImage(video, 0, 0);
+
+    const image = canvas.toDataURL("image/jpeg");
+
+    fetch("{% url 'face_verify' %}", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": getCookie("csrftoken")
+        },
+        body: JSON.stringify({ image })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.valid) {
+            statusText.innerText = "Identidade confirmada. Redirecionando...";
+            setTimeout(() => {
+                window.location.href = "/";
+            }, 1200);
+        } else {
+            statusText.innerText = "Rosto não reconhecido. Tente novamente.";
+        }
+    })
+    .catch(() => {
+        statusText.innerText = "Erro ao verificar identidade.";
+    });
+}
+
+// CSRF helper
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== "") {
+        const cookies = document.cookie.split(";");
+        for (let cookie of cookies) {
+            cookie = cookie.trim();
+            if (cookie.startsWith(name + "=")) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+</script>
+
+</body>
+</html>
