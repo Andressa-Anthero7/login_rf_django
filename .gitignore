@@ -1,0 +1,19 @@
+# Virtualenv
+venv/
+login_2fa_rf_venv/
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Django
+db.sqlite3
+media/
+staticfiles/
+
+# VSCode / SO
+.vscode/
+.DS_Store
