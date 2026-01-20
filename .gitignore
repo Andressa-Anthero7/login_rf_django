@@ -1,6 +1,7 @@
 # Virtualenv
 venv/
 login_2fa_rf_venv/
+login_rf_venv/
 .env
 
 # Python
