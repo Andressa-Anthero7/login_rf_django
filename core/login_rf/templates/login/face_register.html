@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Cadastro Facial</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #0f172a;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+
+        .box {
+            background: #020617;
+            padding: 30px;
+            border-radius: 12px;
+            text-align: center;
+            width: 360px;
+        }
+
+        video {
+            width: 100%;
+            border-radius: 10px;
+            border: 2px solid #22c55e;
+        }
+
+        button {
+            margin-top: 15px;
+            padding: 12px;
+            width: 100%;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            background: #22c55e;
+            color: #020617;
+        }
+
+        .status {
+            margin-top: 10px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="box">
+    <h2>Cadastro Facial</h2>
+
+    <video id="video" autoplay></video>
+    <canvas id="canvas" style="display:none;"></canvas>
+
+    <br>
+    <button id="capture">Capturar e Salvar</button>
+
+    <form id="face-form" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="image" id="image">
+    </form>
+    <div class="status" id="status"></div>
+
+</div>
+
+
+<script>
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const captureBtn = document.getElementById("capture");
+const statusDiv = document.getElementById("status");
+
+const REGISTER_URL = "{% url 'register_face' %}";
+
+navigator.mediaDevices.getUserMedia({ video: true })
+    .then(stream => video.srcObject = stream)
+    .catch(() => {
+        statusDiv.innerText = "Erro ao acessar a câmera";
+    });
+
+captureBtn.onclick = async () => {
+
+    statusDiv.innerText = "Processando imagem...";
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(video, 0, 0);
+
+    const image = canvas.toDataURL("image/jpeg");
+
+    try {
+        const response = await fetch(REGISTER_URL, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": "{{ csrf_token }}"
+            },
+            body: JSON.stringify({ image })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            statusDiv.innerText = "Cadastro facial realizado com sucesso";
+            setTimeout(() => {
+                window.location.href = "/";
+            }, 1000);
+        } else {
+            statusDiv.innerText = data.error || "Falha no cadastro facial";
+        }
+
+    } catch (e) {
+        statusDiv.innerText = "Erro de comunicação com o servidor";
+    }
+};
+</script>
+
+
+
+</body>
+</html>
