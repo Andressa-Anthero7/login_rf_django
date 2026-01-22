@@ -22,11 +22,11 @@ def register_user(request):
 
         if password != password2:
             messages.error(request, "As senhas não coincidem")
-            return redirect("register")
+            return redirect("register_user")
 
         if User.objects.filter(username=username).exists():
             messages.error(request, "Usuário já existe")
-            return redirect("register")
+            return redirect("login_user")
 
         user = User.objects.create_user(
             username=username,

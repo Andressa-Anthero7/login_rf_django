@@ -108,6 +108,7 @@ function capture() {
     .then(res => res.json())
     .then(data => {
         processing = false;
+        alert(data.valid)
         if (data.valid) {
             statusText.innerText = "Identidade confirmada. Redirecionando...";
             setTimeout(() => window.location.href = "/", 1200);

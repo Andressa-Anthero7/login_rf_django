@@ -22,3 +22,6 @@ class FaceProfile(models.Model):
     def get_embedding(self):
         raw = base64.b64decode(self.embedding.encode("utf-8"))
         return pickle.loads(raw)
+    
+    def __str__(self):
+        return self.user.username
