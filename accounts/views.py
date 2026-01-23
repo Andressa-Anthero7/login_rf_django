@@ -52,7 +52,8 @@ def login_user(request):
 
             # 🔐 Verifica se já tem face cadastrada
             if FaceProfile.objects.filter(user=user).exists():
-                return redirect("face_verify")
+                print('Caindo aqui kkkk')
+                return render(request, "login/face_login.html")
             else:
                 return redirect("register_face")
 

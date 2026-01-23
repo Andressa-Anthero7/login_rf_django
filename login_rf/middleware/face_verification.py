@@ -39,7 +39,7 @@ class FaceVerificationMiddleware:
             return response
 
         allowed_paths = [
-            reverse("face_login"),
+            reverse("login_user"),
             reverse("register_face"),
             reverse("face_verify"),
             #reverse("logout"),
@@ -48,4 +48,4 @@ class FaceVerificationMiddleware:
         if request.path in allowed_paths:
             return response
 
-        return redirect("face_login")
+        return redirect("login_user")

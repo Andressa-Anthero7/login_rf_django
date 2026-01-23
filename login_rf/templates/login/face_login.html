@@ -46,7 +46,7 @@
         }
     </style>
 </head>
-<body>
+<body >
 
 <div class="box">
     <h2>Verificação Facial</h2>
@@ -87,7 +87,8 @@ function capture() {
         statusText.innerText = "Câmera ainda não pronta...";
         return;
     }
-
+    document.body.style.backgroundColor = "white";
+    setTimeout(() => document.body.style.backgroundColor = "", 3600);
     processing = true;
     statusText.innerText = "Analisando rosto...";
 
@@ -108,16 +109,18 @@ function capture() {
     .then(res => res.json())
     .then(data => {
         processing = false;
-        alert(data.valid)
         if (data.valid) {
+            //document.body.style.backgroundColor = "";
             statusText.innerText = "Identidade confirmada. Redirecionando...";
-            setTimeout(() => window.location.href = "/", 1200);
+            setTimeout(() => window.location.href = "/dashboard", 1200);
         } else {
+            //document.body.style.backgroundColor = "";
             statusText.innerText = data.error || "Rosto não reconhecido.";
         }
     })
     .catch(() => {
         processing = false;
+        //document.body.style.backgroundColor = "";
         statusText.innerText = "Erro ao verificar identidade.";
     });
 }

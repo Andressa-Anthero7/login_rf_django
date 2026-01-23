@@ -79,6 +79,8 @@ def face_verify(request):
 
         stored_embedding = profile.get_embedding()
         valid, score = compare_embeddings(embedding, stored_embedding)
+        print(score)
+        print(valid)
 
         if valid:
             request.session["face_verified"] = True
