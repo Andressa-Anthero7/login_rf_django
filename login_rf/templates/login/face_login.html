@@ -151,11 +151,13 @@ function applyGamma(canvas, gamma = 0.75) {
 function qualityGate(canvas) {
   const brightness = getAverageBrightness(canvas);
   const sharpness = sharpnessHeuristic(canvas);
+  alert(brightness)
+  alert(sharpness)
   
 
   // Ajuste inicial (você vai calibrar com testes)
-  const minBrightness = 50;
-  const minSharpness = 15;
+  const minBrightness = 45;
+  const minSharpness = 17;
 
   if (brightness < minBrightness) {
     return { ok: false, reason: "Pouca luz. Aproxime-se de uma fonte de luz.", brightness, sharpness };

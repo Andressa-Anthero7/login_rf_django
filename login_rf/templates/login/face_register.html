@@ -64,60 +64,184 @@
     <div class="status" id="status"></div>
 
 </div>
-
-
 <script>
 const video = document.getElementById("video");
 const canvas = document.getElementById("canvas");
 const captureBtn = document.getElementById("capture");
-const statusDiv = document.getElementById("status");
+const statusText = document.getElementById("status");
+const ctx = canvas.getContext("2d");
 
 const REGISTER_URL = "{% url 'register_face' %}";
+let processing = false;
 
-navigator.mediaDevices.getUserMedia({ video: true })
-    .then(stream => video.srcObject = stream)
-    .catch(() => {
-        statusDiv.innerText = "Erro ao acessar a câmera";
+// Ativa câmera (frontal, melhor para face)
+navigator.mediaDevices.getUserMedia({
+  video: {
+    facingMode: "user",
+    width: { ideal: 1200 },
+    height: { ideal: 720 },
+    frameRate: { ideal: 30, max: 30 }
+  }
+})
+.then(stream => {
+  video.srcObject = stream;
+})
+.catch(() => {
+  statusText.innerText = "Não foi possível acessar a câmera. Verifique permissões do navegador.";
+});
+
+// --- util: desenhar frame no canvas
+function captureToCanvas() {
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  ctx.drawImage(video, 0, 0);
+}
+
+// --- util: brilho médio
+function getAverageBrightness() {
+  const c = canvas.getContext("2d", { willReadFrequently: true });
+  const { data } = c.getImageData(0, 0, canvas.width, canvas.height);
+
+  let total = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    total += (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114);
+  }
+  return total / (data.length / 4);
+}
+
+// --- util: heurística simples de nitidez (triagem)
+function sharpnessHeuristic() {
+  const c = canvas.getContext("2d", { willReadFrequently: true });
+  const { data, width, height } = c.getImageData(0, 0, canvas.width, canvas.height);
+
+  const step = 8;
+  let acc = 0, count = 0;
+
+  const grayAt = (x, y) => {
+    const idx = (y * width + x) * 4;
+    return data[idx] * 0.299 + data[idx + 1] * 0.587 + data[idx + 2] * 0.114;
+  };
+
+  for (let y = step; y < height - step; y += step) {
+    for (let x = step; x < width - step; x += step) {
+      const g = grayAt(x, y);
+      acc += Math.abs(g - grayAt(x + step, y)) + Math.abs(g - grayAt(x, y + step));
+      count++;
+    }
+  }
+
+  return acc / Math.max(count, 1);
+}
+
+// --- util: gamma para levantar sombras
+function applyGamma(gamma = 0.75) {
+  const c = canvas.getContext("2d", { willReadFrequently: true });
+  const img = c.getImageData(0, 0, canvas.width, canvas.height);
+  const d = img.data;
+
+  const inv = 1 / gamma;
+  const lut = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) lut[i] = Math.min(255, Math.pow(i / 255, inv) * 255);
+
+  for (let i = 0; i < d.length; i += 4) {
+    d[i] = lut[d[i]];
+    d[i + 1] = lut[d[i + 1]];
+    d[i + 2] = lut[d[i + 2]];
+  }
+  c.putImageData(img, 0, 0);
+}
+
+function qualityGate() {
+  const brightness = getAverageBrightness();
+  const sharpness = sharpnessHeuristic();
+
+  // Calibre esses valores com testes
+  const minBrightness = 45;
+  const minSharpness = 11;
+
+  if (brightness < minBrightness) {
+    return { ok: false, reason: "Pouca luz. Aproxime-se de uma fonte de luz.", brightness, sharpness };
+  }
+  if (sharpness < minSharpness) {
+    return { ok: false, reason: "Imagem borrada. Fique parado(a) por 1 segundo.", brightness, sharpness };
+  }
+  return { ok: true, brightness, sharpness };
+}
+
+captureBtn.addEventListener("click", async () => {
+  if (processing) return;
+
+  if (video.videoWidth === 0) {
+    statusText.innerText = "Câmera ainda não está pronta. Aguarde 1 segundo e tente novamente.";
+    return;
+  }
+
+  processing = true;
+  statusText.innerText = "Capturando imagem...";
+
+  // 1) captura
+  captureToCanvas();
+
+  // 2) gate de qualidade (primeira tentativa)
+  let gate = qualityGate();
+
+  // 3) se estiver escuro, tenta corrigir uma vez e reavaliar
+  if (!gate.ok && gate.reason.includes("Pouca luz")) {
+    applyGamma(0.75);
+    gate = qualityGate();
+  }
+
+  if (!gate.ok) {
+    statusText.innerText = gate.reason;
+    processing = false;
+    return;
+  }
+
+  statusText.innerText = "Enviando para validação...";
+  const image = canvas.toDataURL("image/jpeg", 0.9);
+
+  try {
+    const response = await fetch(REGISTER_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": getCookie("csrftoken"),
+      },
+      body: JSON.stringify({ image })
     });
 
-captureBtn.onclick = async () => {
+    const data = await response.json();
 
-    statusDiv.innerText = "Processando imagem...";
-
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-
-    const ctx = canvas.getContext("2d");
-    ctx.drawImage(video, 0, 0);
-
-    const image = canvas.toDataURL("image/jpeg");
-
-    try {
-        const response = await fetch(REGISTER_URL, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "X-CSRFToken": "{{ csrf_token }}"
-            },
-            body: JSON.stringify({ image })
-        });
-
-        const data = await response.json();
-
-        if (data.success) {
-            statusDiv.innerText = "Cadastro facial realizado com sucesso";
-            setTimeout(() => {
-                window.location.href = "/";
-            }, 1000);
-        } else {
-            statusDiv.innerText = data.error || "Falha no cadastro facial";
-        }
-
-    } catch (e) {
-        statusDiv.innerText = "Erro de comunicação com o servidor";
+    if (data.success) {
+      statusText.innerText = "Cadastro facial realizado com sucesso. Redirecionando...";
+      setTimeout(() => window.location.href = "/", 900);
+    } else {
+      statusText.innerText = data.error || "Falha no cadastro facial.";
     }
-};
+  } catch (e) {
+    statusText.innerText = "Erro de comunicação com o servidor.";
+  } finally {
+    processing = false;
+  }
+});
+
+// CSRF helper (mantém padrão Django)
+function getCookie(name) {
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== "") {
+    const cookies = document.cookie.split(";");
+    for (let cookie of cookies) {
+      cookie = cookie.trim();
+      if (cookie.startsWith(name + "=")) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
+}
 </script>
+
 
 
 
